@@ -8,6 +8,12 @@ http://razeev.lab {
 }
 
 https://razeev.lab {
+	redir /gallery /gallery/ 308
+	handle_path /gallery/* {
+		reverse_proxy gallery:8080
+	}
+	redir /downloads /downloads/ 308
+	reverse_proxy /downloads/* metube:8081
 	tls internal
 	reverse_proxy homepage:3000
 }

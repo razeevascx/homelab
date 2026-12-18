@@ -1,0 +1,14 @@
+services:
+  db:
+    profiles: [sonarqube]
+    networks: [sonar]
+    image: postgres:17
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pg:/var/lib/postgresql/data
+
+volumes:
+  pg:
+    external: true
+    name: server_pg

@@ -1,0 +1,88 @@
+#version=F45
+# ZED Air CX3, legacy BIOS. Render with kickstart/render.sh before use.
+text --non-interactive
+url --url="https://download.fedoraproject.org/pub/fedora/linux/releases/45/Server/x86_64/os/"
+lang en_GB.UTF-8
+keyboard us
+timezone Europe/London --utc
+network --device=link --bootproto=dhcp --activate --onboot=yes --hostname=fedora
+rootpw --lock
+user --name=razeevascx --uid=1000 --groups=wheel --iscrypted --password=@HASH@
+firewall --enabled --service=ssh
+selinux --enforcing
+services --enabled=sshd,NetworkManager,firewalld,chronyd
+skipx
+firstboot --disable
+reboot
+
+%pre --interpreter=/bin/bash --erroronfail
+set -euo pipefail
+# No storage directives exist until all these checks succeed.
+grep -qw 'homelab_wipe_ssd=YES' /proc/cmdline
+test ! -d /sys/firmware/efi
+udevadm settle
+ssd=$(readlink -e /dev/disk/by-id/wwn-0x57c35481b488a39c)
+test -b "$ssd"
+disk=${ssd##*/}
+[[ $disk =~ ^sd[a-z]+$ ]]
+test "$(cat /sys/block/"$disk"/size)" = 234441648
+test "$(cat /sys/block/"$disk"/queue/rotational)" = 0
+test "$(xargs < /sys/block/"$disk"/device/model)" = TS120GMTS820S
+nic=$(ip -4 route show default | awk 'NR==1 {print $5}')
+test -n "$nic"
+test -e "/sys/class/net/$nic/device"
+test ! -d "/sys/class/net/$nic/wireless"
+[[ $nic != wl* ]]
+ip -4 -o addr show dev "$nic" | grep -Eq ' inet 192[.]168[.]0[.][0-9]+/24 '
+cat > /tmp/homelab-storage.ks <<STORAGE
+ignoredisk --only-use=$disk
+clearpart --all --initlabel --disklabel=gpt --drives=$disk
+bootloader --location=mbr --boot-drive=$disk --timeout=0
+part biosboot --fstype=biosboot --size=2 --ondisk=$disk
+part /boot --fstype=ext4 --size=2048 --ondisk=$disk
+part / --fstype=ext4 --size=24576 --grow --ondisk=$disk
+STORAGE
+%end
+
+%include /tmp/homelab-storage.ks
+
+%packages
+@core
+fedora-release-server
+kernel
+grub2-pc
+NetworkManager
+NetworkManager-wifi
+iwlwifi-mvm-firmware
+openssh-server
+sudo
+firewalld
+chrony
+zram-generator-defaults
+%end
+
+%post --interpreter=/bin/bash --erroronfail
+set -euo pipefail
+home=/home/razeevascx
+install -d -m 700 -o razeevascx -g razeevascx "$home/.ssh"
+cat > "$home/.ssh/authorized_keys" <<'KEYS'
+@KEYS@
+KEYS
+chown razeevascx:razeevascx "$home/.ssh/authorized_keys"
+chmod 600 "$home/.ssh/authorized_keys"
+chmod 750 "$home"
+cat > /etc/ssh/sshd_config.d/00-homelab.conf <<'POLICY'
+@POLICY@
+POLICY
+chmod 600 /etc/ssh/sshd_config.d/00-homelab.conf
+restorecon -RF "$home/.ssh" /etc/ssh/sshd_config.d
+ssh-keygen -A
+/usr/sbin/sshd -t
+install -d /etc/systemd/logind.conf.d
+cat > /etc/systemd/logind.conf.d/10-homelab.conf <<'LID'
+[Login]
+HandleLidSwitch=ignore
+HandleLidSwitchExternalPower=ignore
+LID
+systemctl set-default multi-user.target
+%end

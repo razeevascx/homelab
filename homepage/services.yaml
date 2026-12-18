@@ -8,3 +8,17 @@
         icon: cockpit.png
         href: https://192.168.0.147:9090/
         description: Fedora system and storage
+    - Video downloader:
+        icon: metube.png
+        href: https://razeev.lab/downloads/
+        description: Save video or audio with MeTube
+        siteMonitor: http://metube:8081/downloads/
+    - Gallery:
+        icon: mdi-image-multiple-outline
+        href: https://razeev.lab/gallery/
+        description: Save images and albums
+        siteMonitor: http://gallery:8080/
+    - Samba Downloads:
+        icon: mdi-folder-network-outline
+        href: smb://192.168.0.147/Downloads
+        description: smb://192.168.0.147/Downloads

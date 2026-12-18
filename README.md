@@ -4,7 +4,7 @@
 
 *One Fedora laptop serves a private dashboard and filters DNS for devices on the home network.*
 
-![Compose services](https://img.shields.io/badge/services-3-8ad7eb?style=for-the-badge&labelColor=1E202B&logoColor=D9E0EE)
+![Compose services](https://img.shields.io/badge/services-8-8ad7eb?style=for-the-badge&labelColor=1E202B&logoColor=D9E0EE)
 ![Network](https://img.shields.io/badge/network-LAN-86dbd7?style=for-the-badge&labelColor=1E202B&logoColor=D9E0EE)
 
 **Built with**
@@ -32,6 +32,9 @@ Open [razeev.lab](https://razeev.lab/) on the home network to reach AdGuard Home
 | Homepage | [razeev.lab](https://razeev.lab/) | Dashboard with service links and an AdGuard availability check |
 | Caddy | TCP 80, 443 and 8443 | Routes requests to the dashboard and AdGuard admin panel |
 | AdGuard Home | [Admin panel](https://192.168.0.147:8443/) · UDP and TCP 53 for DNS | Filtering, DNS rewrites and query history |
+| MeTube | [Video downloader](https://razeev.lab/downloads/) | Queues video and audio downloads through yt-dlp |
+| Gallery | [Image downloader](https://razeev.lab/gallery/) | Save and preview images from public links |
+| Samba | `smb://192.168.0.147/Downloads` | Read-only MeTube downloads for LAN devices |
 | Cockpit | [Fedora console](https://192.168.0.147:9090/) | Existing host service managed separately from Compose |
 
 The dashboard has no login. Keep these ports on the LAN. The [direct IP fallback](http://192.168.0.147/) uses plain HTTP and works without local DNS.
@@ -40,20 +43,20 @@ Shell commands handle file transfers and Compose. The two Python helpers use the
 
 ## Getting started
 
-Reserve `192.168.0.147` for the laptop in DHCP. The configuration uses this address explicitly. Fedora needs Docker Compose, Docker access for the SSH user and Python 3. Run the following commands from the repository root on the Mac with SSH key access to the laptop.
+Reserve `192.168.0.147` for the laptop in DHCP. The configuration uses this address explicitly. Fedora needs Docker Compose with `include` support, Docker access for the SSH user and Python 3. Run the following commands from the repository root on the Mac with SSH key access to the laptop.
 
 ### Deploy the configuration
 
 1. **Check the host and create the deployment directory**
 
    ```sh
-   ssh razeevascx@192.168.0.147 'docker compose version && python3 --version && mkdir -p ~/homelab'
+   ssh razeevascx@192.168.0.147 'docker compose version && python3 --version && mkdir -p ~/homelab/state/gallery'
    ```
 
 2. **Copy the configuration and helpers**
 
    ```sh
-   tar -cf - compose.yaml Caddyfile setup-adguard.py map-homepage.py homepage/*.yaml README.md |
+   tar -cf - samba gallery compose.yaml compose/*.yaml compose/.env.example Caddyfile setup-adguard.py map-homepage.py homepage/*.yaml README.md |
      ssh razeevascx@192.168.0.147 'tar -xf - -C ~/homelab'
    ```
 
@@ -72,7 +75,8 @@ Reserve `192.168.0.147` for the laptop in DHCP. The configuration uses this addr
 5. **Validate and start the stack**
 
    ```sh
-   docker compose config -q && docker compose up -d
+   test -e ~/.homelab-smb-password || (umask 077 && set -C && openssl rand -hex 12 > ~/.homelab-smb-password)
+   docker compose config -q && docker compose up -d --build
    docker compose ps
    ```
 
@@ -97,6 +101,46 @@ Skip both steps on the existing laptop. On a fresh installation, wait for AdGuar
    The script uses the initial admin password and leaves a matching rewrite intact. After a password change, manage the entry under **Filters → DNS rewrites** in AdGuard Home.
 
 ## Usage
+
+### Connect to Downloads
+
+Connect from the home LAN with username `media`. The share is read-only. Copy files to your device and manage deletions in MeTube. Only the video downloads directory is shared. Samba listens on TCP 445 and accepts clients on `192.168.0.0/24`.
+
+| Device | Connection |
+| --- | --- |
+| Windows | In File Explorer, choose **Map network drive** and enter `\\192.168.0.147\Downloads`. Select **Connect using different credentials**. |
+| Mac | In Finder, press **⌘K** and enter `smb://192.168.0.147/Downloads`. |
+| iPhone or iPad | In Files, choose **Browse → … → Connect to Server**, enter `smb://192.168.0.147`, choose **Registered User**, then open **Downloads**. |
+| Android | In an SMB-capable file manager, add an SMB connection to `192.168.0.147` and select **Downloads**. |
+
+Copy the separate Samba password to the Mac clipboard without printing it. The password stays outside the repository on Fedora.
+
+```sh
+ssh razeevascx@192.168.0.147 'tr -d "\n" < ~/.homelab-smb-password' | pbcopy
+```
+
+### Save images
+
+Open [Gallery](https://razeev.lab/gallery/), paste a public image URL or an album link supported by gallery-dl, and select **Save images**. Click a preview to open the full image or **Download** to save it to your device. The service accepts one job at a time and skips duplicate files by content hash.
+
+The shared collection is visible to anyone with LAN access to the dashboard. Files persist on the SSD under `~/homelab/state/gallery`. Manage disk usage from Fedora. The container runs as UID and GID 1000 and needs write access to that folder. To update the app after editing its source, run `docker compose up -d --build gallery`.
+
+### Download a video
+
+Open [MeTube](https://razeev.lab/downloads/), paste a public media URL, choose Video or Audio and select **Download**. Use the completed file link to save a copy on your device. Anyone on the LAN who can reach the dashboard can queue downloads, view files and delete them. Keep this service private.
+
+MeTube processes up to four jobs at a time and saves files under `~/homelab/state/downloads` on the Fedora SSD. Use **Delete files** to reclaim space. The queue has no disk quota. The bind mount uses Fedora UID and GID 1000.
+
+The Fedora account also has a separate `yt-dlp` command installed in `~/.local/share/yt-dlp-venv` with a link in `~/.local/bin`. Run `yt-dlp --version` over SSH to check it. MeTube uses its own bundled copy.
+
+For segmented streams, MeTube fetches up to four fragments at a time per job. This keeps its network checks in place. Single-file transfers and source-imposed speed limits may see no improvement.
+
+For a trusted direct file URL that supports byte ranges, run the bundled aria2 client from `~/homelab` on Fedora. This runs outside the web queue and saves the file directly in the downloads folder.
+
+```sh
+read -r url
+docker compose exec -T --user 1000:1000 metube aria2c --no-conf -x4 -s4 -k1M -d /downloads "$url"
+```
 
 ### Connect a device
 
@@ -141,10 +185,60 @@ The Mac’s login keychain trusts Caddy for SSL on `razeev.lab` only. Native mac
 Repeat [Deploy the configuration](#deploy-the-configuration) after editing local files. From `~/homelab` on Fedora, restart the services that read mounted configuration files and check their status.
 
 ```sh
-docker compose restart caddy homepage
+docker compose up -d --force-recreate caddy homepage
 docker compose ps
 ```
 
-Images are pinned by digest in [compose.yaml](compose.yaml). Update those digests deliberately when upgrading.
+The root [compose.yaml](compose.yaml) includes [Caddy](compose/caddy.yaml), [Homepage](compose/homepage.yaml), [AdGuard Home](compose/adguard.yaml), [MeTube](compose/metube.yaml) and [Gallery](compose/gallery.yaml) plus [Samba](compose/samba.yaml) by default. The optional SonarQube profile adds two more services. Keep each image digest and its volume definitions in the corresponding service file. Run Compose from the repository root.
+
+To apply a change to just one service, use its name, for example `docker compose up -d homepage`.
 
 Back up the AdGuard configuration and work volumes and Caddy’s data and configuration volumes separately from Git. Protect backups containing private CA keys. **Avoid `docker compose down -v`** because it deletes the named volumes.
+
+## Optional SonarQube profile
+
+[SonarQube Community](compose/sonarqube.yaml) and [PostgreSQL 17](compose/postgres.yaml) share a dedicated network. Plain `docker compose up -d` starts the six core services. It does not stop an already running profile.
+
+The Fedora laptop already has a private `compose/.env`. On a new checkout, copy [the template](compose/.env.example) to `compose/.env`, restrict it to your account and supply the existing database credentials. Keep only the three PostgreSQL settings in that file. The external volumes `server_pg`, `server_data` and `server_extensions` must exist on the host.
+
+**Keep the old `~/server` project stopped.** Both projects reference the same database files. Never run both PostgreSQL containers at once.
+
+From `~/homelab`, start all eight services. SonarQube publishes port 9000 on all host interfaces.
+
+```sh
+docker compose --profile sonarqube up -d
+```
+
+Stop only the optional services with
+
+```sh
+docker compose --profile sonarqube stop sonarqube db
+```
+
+## SSH access
+
+Run [ssh/harden.sh](ssh/harden.sh) from the Mac at the repository root. It targets `razeevascx@192.168.0.147` and requires an already trusted host key, working SSH key authentication and Fedora sudo access. Keep a separate session or local console available during setup.
+
+```sh
+bash ssh/harden.sh --check
+bash ssh/harden.sh
+```
+
+The first command checks a new key login and parses the standalone [policy](ssh/00-homelab.conf) with Fedora’s SSH daemon. The second prompts for sudo on Fedora, validates the combined configuration and reloads SSH on first installation. The client automatically tests a second key login. If confirmation does not arrive within 120 seconds, the helper removes its new drop-in and reloads SSH. An identical drop-in is validated without reloading. A different existing file is left untouched.
+
+The policy disables root, password and keyboard-interactive SSH logins. It permits only `razeevascx` from the home IPv4 subnet or the configured Tailscale address ranges. It limits authentication to three attempts per connection, allows 20 seconds for login and caps concurrent unauthenticated connections at three per source. OpenSSH accumulates temporary per-source penalties for failed authentication and expired handshakes. These limits do not disconnect idle authenticated shells.
+
+## Fedora Server 45 Kickstart
+
+[The installer template](kickstart/fedora-server.ks.in) targets the ZED Air CX3 in legacy BIOS mode. From the Mac, render the private installer and validate it against the laptop’s Fedora 45 Kickstart parser.
+
+```sh
+bash kickstart/render.sh
+bash kickstart/check.sh
+```
+
+Rendering reads the current authorized Ed25519 keys over SSH and imports the [SSH policy](ssh/00-homelab.conf). The generated `state/kickstart/fedora-server.ks` and the new account’s local sudo password in `state/kickstart/sudo-password` stay outside Git. Store the password securely before installation. Repeated renders reuse it. These commands do not boot the installer.
+
+**Installation erases the entire matching SSD.** The installer requires the explicit `homelab_wipe_ssd=YES` boot argument, a wired DHCP address on the home subnet, and a match for the SSD’s WWN, model and size. It restricts partitioning to that drive. The new layout uses GPT, a BIOS boot partition, a 2 GiB boot partition and an ext4 root filesystem.
+
+Before booting, verify off-host backups, reserve the Ethernet address, and have console recovery available. The installed system starts in text mode with SSH and a zero-second GRUB timeout. Docker, Tailscale, service data and other homelab tools require a separate restore. The parser checks syntax and disk selection logic. A full installer boot has not been tested.

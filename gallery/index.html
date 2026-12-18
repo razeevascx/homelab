@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gallery · Fedora Homelab</title>
+<style>
+*{box-sizing:border-box}body{background:#0f172a;color:#f1f5f9;font:16px system-ui;margin:0 auto;padding:40px 5%;max-width:1100px}a{color:#a5dafa;text-decoration:none}h1{font-size:clamp(32px,6vw,48px);letter-spacing:-.04em;margin:42px 0 20px}form,section{display:flex;gap:12px;align-items:center}input,button{border:1px solid #475569;border-radius:10px;padding:14px;font:inherit}input{min-width:0;flex:1;background:#1e293b;color:white}button{cursor:pointer;border-color:transparent;background:#bae6fd;color:#082f49;font-weight:650}button:disabled{opacity:.6}p,span{color:#b4c4da;font-size:14px}section{margin-top:38px;border-top:1px solid #334155;justify-content:space-between}h2{font-size:20px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:18px}article{background:#1e293b;border-radius:12px;overflow:hidden}img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}article a[download]{display:block;padding:12px 16px;font-size:14px}svg{display:block;margin:24px auto 12px}aside{text-align:center;padding:36px 10px;color:#94a3b8}@media(max-width:580px){form{align-items:stretch;flex-direction:column}body{padding-top:24px}}
+</style>
+<a href="/">← Fedora Homelab</a>
+<h1>Gallery</h1>
+<form><input type="url" required aria-label="Image or album URL" placeholder="Paste an image or album URL"><button>Save images</button></form>
+<p role="status">Use a public link. Saved images are shared on your home network.</p>
+<section><h2>Saved images</h2><span></span></section>
+<main></main>
+<aside hidden><svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="40" height="36" rx="6"/><circle cx="16" cy="17" r="4"/><path d="M5 35l11-9 7 6 10-12 11 12"/></svg>Your saved images will appear here.</aside>
+<script>
+const el=s=>document.querySelector(s), note=el('p'), button=el('button')
+async function refresh(){
+ try{
+  const {busy,message,files}=await (await fetch('list')).json()
+  button.disabled=busy
+  if(busy||message)note.textContent=busy?'Fetching images…':message
+  el('span').textContent=files.length+' saved'
+  el('aside').hidden=!!files.length
+  el('main').innerHTML=files.map(name=>'<article><a href="'+name+'"><img loading="lazy" alt="Open full image" src="'+name+'"></a><a download href="'+name+'">Download ↓</a></article>').join('')
+  if(busy)setTimeout(refresh,1600)
+ }catch{note.textContent='Could not load the gallery. Refresh to retry.';button.disabled=false}
+}
+el('form').onsubmit=async e=>{
+ e.preventDefault();button.disabled=true
+ try{
+  const r=await fetch('save',{method:'POST',headers:{'X-Gallery':'1'},body:el('input').value})
+  if(!r.ok)throw Error()
+  el('input').value=''
+  refresh()
+ }catch{button.disabled=false;note.textContent='Check the URL or wait for the current download to finish.'}
+}
+refresh()
+</script>
+</html>
