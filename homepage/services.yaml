@@ -1,0 +1,10 @@
+- Homelab:
+    - AdGuard Home:
+        icon: adguard-home.png
+        href: https://192.168.0.147:8443/
+        description: DNS filtering and query log
+        siteMonitor: http://adguard/
+    - Cockpit:
+        icon: cockpit.png
+        href: https://192.168.0.147:9090/
+        description: Fedora system and storage

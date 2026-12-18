@@ -1,0 +1,34 @@
+name: homelab
+services:
+  caddy:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    ports:
+      - "192.168.0.147:80:80"
+      - "192.168.0.147:443:443"
+      - "192.168.0.147:8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
+      - caddy_data:/data
+      - caddy_config:/config
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest@sha256:4bc3722255a9265326a963ec0897fd4281a3431f7506e0b4f72dd51187f2242f
+    restart: unless-stopped
+    environment:
+      HOMEPAGE_ALLOWED_HOSTS: "192.168.0.147,razeev.lab"
+    volumes:
+      - ./homepage:/app/config:Z
+  adguard:
+    image: adguard/adguardhome:latest@sha256:bf07bd1fcdc47c4b5878897442d77ff8ed103de9cbe65c6b1d868829bf86d152
+    restart: unless-stopped
+    ports:
+      - "192.168.0.147:53:53/tcp"
+      - "192.168.0.147:53:53/udp"
+    volumes:
+      - adguard_conf:/opt/adguardhome/conf
+      - adguard_work:/opt/adguardhome/work
+volumes:
+  caddy_data:
+  caddy_config:
+  adguard_conf:
+  adguard_work:

@@ -1,0 +1,4 @@
+.serena/
+.env
+state/
+homelab-root.crt
