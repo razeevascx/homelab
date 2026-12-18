@@ -4,7 +4,7 @@ umask 077
 cd "$(dirname "$0")/.."
 mkdir -p state/kickstart
 out=state/kickstart
-keys=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes razeevascx@192.168.0.147 \
+keys=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes razeev.ascx@192.168.0.127 \
     'cat ~/.ssh/authorized_keys' | awk 'NF && $1 !~ /^#/ {if ($1!="ssh-ed25519" || $2 !~ /^[A-Za-z0-9+\/=]+$/) exit 1; print $1, $2}')
 test -n "$keys"
 grep -Fxq "$(awk '{print $1,$2}' "$HOME/.ssh/id_ed25519.pub")" <<< "$keys" || {

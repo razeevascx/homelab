@@ -6,8 +6,8 @@ import secrets
 import subprocess
 from urllib.request import Request, urlopen
 
-container = subprocess.check_output(["docker", "compose", "ps", "-q", "adguard"], text=True).strip()
-network = json.loads(subprocess.check_output(["docker", "inspect", container]))[0]["NetworkSettings"]["Networks"]
+container = subprocess.check_output(["sudo", "docker", "compose", "ps", "-q", "adguard"], text=True).strip()
+network = json.loads(subprocess.check_output(["sudo", "docker", "inspect", container]))[0]["NetworkSettings"]["Networks"]
 base = "http://" + network["homelab_default"]["IPAddress"] + ":3000/control/install/"
 urlopen(base + "get_addresses", timeout=5).close()
 os.umask(0o077)

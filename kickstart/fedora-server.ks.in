@@ -7,7 +7,7 @@ keyboard us
 timezone Europe/London --utc
 network --device=link --bootproto=dhcp --activate --onboot=yes --hostname=fedora
 rootpw --lock
-user --name=razeevascx --uid=1000 --groups=wheel --iscrypted --password=@HASH@
+user --name=razeev.ascx --uid=1000 --groups=wheel --iscrypted --password=@HASH@
 firewall --enabled --service=ssh
 selinux --enforcing
 services --enabled=sshd,NetworkManager,firewalld,chronyd
@@ -63,12 +63,12 @@ zram-generator-defaults
 
 %post --interpreter=/bin/bash --erroronfail
 set -euo pipefail
-home=/home/razeevascx
-install -d -m 700 -o razeevascx -g razeevascx "$home/.ssh"
+home=/home/razeev.ascx
+install -d -m 700 -o razeev.ascx -g razeev.ascx "$home/.ssh"
 cat > "$home/.ssh/authorized_keys" <<'KEYS'
 @KEYS@
 KEYS
-chown razeevascx:razeevascx "$home/.ssh/authorized_keys"
+chown razeev.ascx:razeev.ascx "$home/.ssh/authorized_keys"
 chmod 600 "$home/.ssh/authorized_keys"
 chmod 750 "$home"
 cat > /etc/ssh/sshd_config.d/00-homelab.conf <<'POLICY'

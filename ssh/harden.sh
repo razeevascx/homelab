@@ -6,7 +6,7 @@ case "${1:-}" in
     ""|--check) ;;
     *) echo "Usage: bash ssh/harden.sh [--check]" >&2; exit 2 ;;
 esac
-host=razeevascx@192.168.0.147
+host=razeev.ascx@192.168.0.127
 opts=(-o ControlPath=none -o PreferredAuthentications=publickey
       -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=8)
 connect() { ssh "${opts[@]}" "$host" "$@"; }

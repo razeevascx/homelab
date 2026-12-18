@@ -10,4 +10,14 @@ services:
       UID: "1000"
       GID: "1000"
     volumes:
-      - ../state/downloads:/downloads:z
+      - type: bind
+        source: /srv/files/downloads
+        target: /downloads
+        read_only: false
+        bind:
+          create_host_path: false
+          selinux: z
+      - metube_state:/downloads/.metube
+
+volumes:
+  metube_state:

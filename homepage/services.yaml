@@ -1,12 +1,12 @@
 - Homelab:
     - AdGuard Home:
         icon: adguard-home.png
-        href: https://192.168.0.147:8443/
+        href: https://192.168.0.127:8443/
         description: DNS filtering and query log
         siteMonitor: http://adguard/
     - Cockpit:
         icon: cockpit.png
-        href: https://192.168.0.147:9090/
+        href: https://192.168.0.127:9090/
         description: Fedora system and storage
     - Video downloader:
         icon: metube.png
@@ -20,5 +20,5 @@
         siteMonitor: http://gallery:8080/
     - Samba Downloads:
         icon: mdi-folder-network-outline
-        href: smb://192.168.0.147/Downloads
-        description: smb://192.168.0.147/Downloads
+        href: smb://192.168.0.127/Downloads
+        description: smb://192.168.0.127/Downloads

@@ -9,4 +9,10 @@ services:
     mem_limit: 384m
     cap_drop: [ALL]
     volumes:
-      - ../state/gallery:/images:Z
+      - type: bind
+        source: /srv/files/gallery
+        target: /images
+        read_only: false
+        bind:
+          create_host_path: false
+          selinux: Z

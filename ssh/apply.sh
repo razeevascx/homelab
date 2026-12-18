@@ -8,7 +8,7 @@ policy=00-homelab.conf
 validate() {
     local source settings expected net
     for source in 192.168.0.11 100.64.0.2 fd7a:115c:a1e0::2 203.0.113.1; do
-        settings=$(/usr/sbin/sshd -T "$@" -C "user=razeevascx,host=$source,addr=$source")
+        settings=$(/usr/sbin/sshd -T "$@" -C "user=razeev.ascx,host=$source,addr=$source" | LC_ALL=C tr "[:upper:]" "[:lower:]" | sed -E "s/([0-9]+)\.0+( |$)/\\1\\2/g")
         for expected in "permitrootlogin no" "passwordauthentication no" \
             "kbdinteractiveauthentication no" "pubkeyauthentication yes" \
             "authenticationmethods publickey" "maxauthtries 3" \
@@ -17,7 +17,7 @@ validate() {
         done
         [[ $(grep -c '^allowusers ' <<<"$settings") == 3 ]]
         for net in 192.168.0.0/24 100.64.0.0/10 fd7a:115c:a1e0::/48; do
-            grep -Fqx "allowusers razeevascx@$net" <<<"$settings"
+            grep -Fqx "allowusers razeev.ascx@$net" <<<"$settings"
         done
         grep -Eq '^persourcepenalties .*authfail:20 .*grace-exceeded:20 .*max:600 min:50( |$)' <<<"$settings"
     done
@@ -29,7 +29,7 @@ case "${1:-}" in
         validate -f "$PWD/$policy" -h "$PWD/key"
         echo "Fresh key login and standalone policy validation passed."
         exit 0 ;;
-    --apply) [[ $EUID == 0 && ${SUDO_USER:-} == razeevascx ]] || exit 1 ;;
+    --apply) [[ $EUID == 0 && ${SUDO_USER:-} == razeev.ascx ]] || exit 1 ;;
     *) echo "Run bash ssh/harden.sh on your Mac." >&2; exit 2 ;;
 esac
 

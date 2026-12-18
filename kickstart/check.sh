@@ -2,7 +2,7 @@
 # Validate on the existing Fedora 44 machine. Never run the install scripts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-python3 - <<'PY' | ssh -o BatchMode=yes -o StrictHostKeyChecking=yes razeevascx@192.168.0.147 'python3 -c "
+python3 - <<'PY' | ssh -o BatchMode=yes -o StrictHostKeyChecking=yes razeev.ascx@192.168.0.127 'python3 -c "
 import sys, warnings
 from pykickstart.parser import KickstartParser
 from pykickstart.version import makeVersion

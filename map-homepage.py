@@ -7,7 +7,7 @@ import subprocess
 from urllib.request import Request, urlopen
 
 ca = subprocess.check_output([
-    "docker", "compose", "exec", "-T", "caddy", "cat",
+    "sudo", "docker", "compose", "exec", "-T", "caddy", "cat",
     "/data/caddy/pki/authorities/local/root.crt"
 ], stdin=subprocess.DEVNULL, text=True)
 context = ssl.create_default_context(cadata=ca)
@@ -17,13 +17,13 @@ auth = base64.b64encode(f"admin:{password}".encode()).decode()
 
 def rewrite(action, entry=None):
     data = json.dumps(entry).encode() if entry else None
-    request = Request(f"https://192.168.0.147:8443/control/rewrite/{action}", data,
+    request = Request(f"https://192.168.0.127:8443/control/rewrite/{action}", data,
                       {"Authorization": f"Basic {auth}", "Content-Type": "application/json"})
     with urlopen(request, context=context, timeout=10) as response:
         return response.read()
 
 
-record = {"domain": "razeev.lab", "answer": "192.168.0.147"}
+record = {"domain": "razeev.lab", "answer": "192.168.0.127"}
 for existing in json.loads(rewrite("list")):
     if existing["domain"] == record["domain"]:
         if existing["answer"] != record["answer"] or not existing.get("enabled", True):

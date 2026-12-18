@@ -3,8 +3,8 @@ services:
     image: adguard/adguardhome:latest@sha256:bf07bd1fcdc47c4b5878897442d77ff8ed103de9cbe65c6b1d868829bf86d152
     restart: unless-stopped
     ports:
-      - "192.168.0.147:53:53/tcp"
-      - "192.168.0.147:53:53/udp"
+      - "192.168.0.127:53:53/tcp"
+      - "192.168.0.127:53:53/udp"
     volumes:
       - adguard_conf:/opt/adguardhome/conf
       - adguard_work:/opt/adguardhome/work
