@@ -1,0 +1,15 @@
+- Homelab:
+    - AdGuard Home:
+        icon: adguard-home.png
+        href: https://fedora-1.tail9588ee.ts.net:8443/
+        description: DNS filtering and query log
+        siteMonitor: http://adguard/
+    - Cockpit:
+        icon: cockpit.png
+        href: https://fedora-1.tail9588ee.ts.net:9443/
+        description: Fedora system and storage
+    - Video downloader:
+        icon: metube.png
+        href: https://fedora-1.tail9588ee.ts.net/downloads/
+        description: Save video or audio with MeTube
+        siteMonitor: http://metube:8081/downloads/

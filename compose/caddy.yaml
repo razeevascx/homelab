@@ -1,11 +1,17 @@
 services:
   caddy:
+    extends:
+      file: ../tailscale/compose.yaml
+      service: caddy-remote
     image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     ports:
       - "192.168.0.127:80:80"
       - "192.168.0.127:443:443"
       - "192.168.0.127:8443:8443"
+    env_file:
+      - path: ../state/metube.env
+        format: raw
     volumes:
       - ../Caddyfile:/etc/caddy/Caddyfile:ro,Z
       - caddy_data:/data

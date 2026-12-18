@@ -4,7 +4,7 @@
 
 *One Fedora laptop serves a private dashboard and filters DNS for devices on the home network.*
 
-![Compose services](https://img.shields.io/badge/services-8-8ad7eb?style=for-the-badge&labelColor=1E202B&logoColor=D9E0EE)
+![Compose services](https://img.shields.io/badge/services-9-8ad7eb?style=for-the-badge&labelColor=1E202B&logoColor=D9E0EE)
 ![Network](https://img.shields.io/badge/network-LAN-86dbd7?style=for-the-badge&labelColor=1E202B&logoColor=D9E0EE)
 
 **Built with**
@@ -60,7 +60,7 @@ The SSD holds Fedora, Docker images, named volumes and application configuration
 2. **Copy the configuration and helpers**
 
    ```sh
-   tar -cf - samba gallery compose.yaml compose/*.yaml compose/.env.example Caddyfile setup-adguard.py map-homepage.py homepage/*.yaml README.md |
+   tar -cf - samba gallery compose.yaml compose/*.yaml compose/.env.example Caddyfile setup-adguard.py map-homepage.py homepage/*.yaml tailscale/homepage/*.yaml tailscale/Caddyfile tailscale/compose.yaml tailscale/routes.conf tailscale/serve.sh README.md |
      ssh razeev.ascx@192.168.0.127 'tar -xf - -C ~/homelab'
    ```
 
@@ -79,6 +79,13 @@ The SSD holds Fedora, Docker images, named volumes and application configuration
 5. **Validate and start the stack**
 
    ```sh
+   mkdir -p state
+   if [ ! -s state/metube.env ]; then
+     read -rs -p "New MeTube password: " password
+     echo
+     (umask 077 && test -n "$password" && hash=$(printf '%s' "$password" | sudo docker run --rm -i "$(sudo docker compose config --images caddy)" caddy hash-password) && printf "METUBE_HASH=%s\n" "$hash" > state/metube.env)
+     unset password
+   fi
    test -e ~/.homelab-smb-password || (umask 077 && set -C && openssl rand -hex 12 > ~/.homelab-smb-password)
    sudo docker compose config -q && sudo docker compose up -d --build
    sudo docker compose ps
@@ -106,6 +113,12 @@ Skip both steps on the existing laptop. On a fresh installation, wait for AdGuar
 
 ## Usage
 
+### Remote access through Tailscale
+
+Connect to Tailscale and open [Homepage](https://fedora-1.tail9588ee.ts.net/). Its remote dashboard links to [AdGuard Home](https://fedora-1.tail9588ee.ts.net:8443/), [Cockpit](https://fedora-1.tail9588ee.ts.net:9443/) and [MeTube](https://fedora-1.tail9588ee.ts.net/downloads/). Gallery and Samba stay on the LAN. Only the AdGuard web interface is proxied.
+
+To restore these routes on the signed-in Fedora host, run `bash ~/homelab/tailscale/serve.sh`. This recreates Caddy and the remote dashboard. Check `tailscale serve status` afterward. Caddy requires the same MeTube credentials on both networks.
+
 ### Connect to Downloads
 
 Connect from the home LAN with username `media`. The share is read-only. Copy files to your device and manage deletions in MeTube. Only the video downloads directory is shared. Samba listens on TCP 445 and accepts clients on `192.168.0.0/24`.
@@ -131,7 +144,7 @@ The shared collection is visible to anyone with LAN access to the dashboard. Fil
 
 ### Download a video
 
-Open [MeTube](https://razeev.lab/downloads/), paste a public media URL, choose Video or Audio and select **Download**. Use the completed file link to save a copy on your device. Anyone on the LAN who can reach the dashboard can queue downloads, view files and delete them. Keep this service private.
+Open [MeTube](https://razeev.lab/downloads/), paste a public media URL, choose Video or Audio and select **Download**. Use the completed file link to save a copy on your device. Sign in as `metube` with the password chosen during setup. Anyone with that login can view the shared queue and delete files. Keep this service private.
 
 MeTube processes up to four jobs at a time and saves files under `/srv/files/downloads` on the Toshiba HDD. Use **Delete files** to reclaim space. The queue has no disk quota. The bind mount uses Fedora UID and GID 1000.
 
@@ -201,13 +214,13 @@ Back up the AdGuard configuration and work volumes and Caddy’s data and config
 
 ## Optional SonarQube profile
 
-[SonarQube Community](compose/sonarqube.yaml) and [PostgreSQL 17](compose/postgres.yaml) share a dedicated network. Plain `sudo docker compose up -d` starts the six core services. It does not stop an already running profile.
+[SonarQube Community](compose/sonarqube.yaml) and [PostgreSQL 17](compose/postgres.yaml) share a dedicated network. Plain `sudo docker compose up -d` starts the seven core services. It does not stop an already running profile.
 
 The Fedora laptop already has a private `compose/.env`. On a new checkout, copy [the template](compose/.env.example) to `compose/.env`, restrict it to your account and supply the existing database credentials. Keep only the three PostgreSQL settings in that file. The external volumes `server_pg`, `server_data` and `server_extensions` must exist on the host.
 
 **Keep the old `~/server` project stopped.** Both projects reference the same database files. Never run both PostgreSQL containers at once.
 
-From `~/homelab`, start all eight services. SonarQube publishes port 9000 on all host interfaces.
+From `~/homelab`, start all nine services. SonarQube publishes port 9000 on all host interfaces.
 
 ```sh
 sudo docker compose --profile sonarqube up -d
@@ -228,9 +241,11 @@ bash ssh/harden.sh --check
 bash ssh/harden.sh
 ```
 
-The first command checks a new key login and parses the standalone [policy](ssh/00-homelab.conf) with Fedora’s SSH daemon. The second prompts for sudo on Fedora, validates the combined configuration and reloads SSH on first installation. The client automatically tests a second key login. If confirmation does not arrive within 120 seconds, the helper removes its new drop-in and reloads SSH. An identical drop-in is validated without reloading. A different existing file is left untouched.
+Use `ssh fedora-1` over Tailscale. Its access rules come from the tailnet. For recovery, use `ssh razeev.ascx@192.168.0.127` from the Mac at `192.168.0.11`. Reserve that Mac address in DHCP. Both paths must work to run the script.
 
-The policy disables root, password and keyboard-interactive SSH logins. It permits only `razeev.ascx` from the home IPv4 subnet or the configured Tailscale address ranges. It limits authentication to three attempts per connection, allows 20 seconds for login and caps concurrent unauthenticated connections at three per source. OpenSSH accumulates temporary per-source penalties for failed authentication and expired handshakes. These limits do not disconnect idle authenticated shells.
+The first command checks both login paths and parses the standalone [policy](ssh/00-homelab.conf). The second validates the combined configuration and applies SSH firewall rules to the Wi-Fi zone. If fresh logins fail to confirm within 120 seconds, the helper restores the previous drop-in and removes the rules it added. It only replaces the known older homelab policy.
+
+The policy disables root, password and keyboard-interactive SSH logins. Direct OpenSSH permits only `razeev.ascx` from `192.168.0.11` with a valid public key. It limits authentication to three attempts per connection, allows 20 seconds for login and caps concurrent unauthenticated connections at three per source. OpenSSH accumulates temporary per-source penalties for failed authentication and expired handshakes. These limits do not disconnect idle authenticated shells.
 
 ## Fedora Server 45 Kickstart
 
