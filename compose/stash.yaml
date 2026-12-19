@@ -1,6 +1,6 @@
 services:
   stash:
-    image: ghcr.io/razeevascx/stash:v0.1.1@sha256:096ccef78a2c268a433efd760c3705dbe86e287d3fe34dcde449362f04a78792
+    image: ghcr.io/razeevascx/stash:v0.1.2@sha256:093a9ae9868c070a22b346837ca0f1e3d113f7066290056c5f6ceda274a98088
     restart: unless-stopped
     init: true
     user: "1000:1000"
