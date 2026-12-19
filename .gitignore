@@ -1,4 +1,12 @@
-.serena/
+# Local configuration and runtime data
 .env
+.env.local
+.env.*.local
 state/
 homelab-root.crt
+
+# Local tools and generated files
+.serena/
+.DS_Store
+__pycache__/
+*.pyc
