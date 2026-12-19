@@ -8,11 +8,11 @@
         icon: cockpit.png
         href: https://192.168.0.127:9090/
         description: Fedora system and storage
-    - Video downloader:
-        icon: metube.png
+    - Stash:
+        icon: https://raw.githubusercontent.com/razeevascx/stash/03fdd93f9fb7acebdd921f354c0213ecb9592b2639586a4bdb708c645526ab36/web/public/favicon.svg
         href: https://razeev.lab/downloads/
-        description: Save video or audio with MeTube
-        siteMonitor: http://metube:8081/downloads/
+        description: Download and browse shared media
+        siteMonitor: http://stash:8080/
     - Gallery:
         icon: mdi-image-multiple-outline
         href: https://razeev.lab/gallery/

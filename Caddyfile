@@ -3,15 +3,20 @@
 	auto_https disable_redirects
 }
 
-(metube) {
-	redir /downloads /downloads/ 308
-	handle /downloads/* {
-		basic_auth {
-			metube {$METUBE_HASH}
-		}
-		reverse_proxy metube:8081 {
-			header_up -Authorization
-			header_up X-Forwarded-Proto https
+(stash) {
+	@downloads path /downloads /downloads/*
+	handle @downloads {
+		route {
+			basic_auth {
+				metube {$METUBE_HASH}
+			}
+			redir /downloads /downloads/ 308
+			uri strip_prefix /downloads
+			reverse_proxy stash:8080 {
+				header_up -Authorization
+				header_up X-Forwarded-Proto https
+				flush_interval -1
+			}
 		}
 	}
 }
@@ -25,7 +30,7 @@ https://razeev.lab {
 	handle_path /gallery/* {
 		reverse_proxy gallery:8080
 	}
-	import metube
+	import stash
 	tls internal
 	reverse_proxy homepage:3000
 }

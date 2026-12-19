@@ -1,6 +1,6 @@
 # Tailscale Serve terminates HTTPS. These listeners are published on loopback only.
 :8080 {
-	import metube
+	import stash
 	respond /gallery* 404
 	reverse_proxy homepage-remote:3000
 }

@@ -1,0 +1,22 @@
+services:
+  stash:
+    image: ghcr.io/razeevascx/stash:v0.1.1@sha256:096ccef78a2c268a433efd760c3705dbe86e287d3fe34dcde449362f04a78792
+    restart: unless-stopped
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:mode=1777
+    environment:
+      RESERVE_MB: "1024"
+      WORKERS: "4"
+    volumes:
+      - type: bind
+        source: /srv/files/downloads
+        target: /data/media
+        bind:
+          create_host_path: false
+          selinux: z
+      - ../state/stash:/data/state:Z

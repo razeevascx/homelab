@@ -32,9 +32,9 @@ Open [razeev.lab](https://razeev.lab/) on the home network to reach AdGuard Home
 | Homepage | [razeev.lab](https://razeev.lab/) | Dashboard with service links and an AdGuard availability check |
 | Caddy | TCP 80, 443 and 8443 | Routes requests to the dashboard and AdGuard admin panel |
 | AdGuard Home | [Admin panel](https://192.168.0.127:8443/) · UDP and TCP 53 for DNS | Filtering, DNS rewrites and query history |
-| MeTube | [Video downloader](https://razeev.lab/downloads/) | Queues video and audio downloads through yt-dlp |
+| Stash | [Video downloader](https://razeev.lab/downloads/) | Queues video and audio downloads through yt-dlp |
 | Gallery | [Image downloader](https://razeev.lab/gallery/) | Save and preview images from public links |
-| Samba | `smb://192.168.0.127/Downloads` | Read-only MeTube downloads for LAN devices |
+| Samba | `smb://192.168.0.127/Downloads` | Read-only Stash downloads for LAN devices |
 | Cockpit | [Fedora console](https://192.168.0.127:9090/) | Existing host service managed separately from Compose |
 
 The dashboard has no login. Keep these ports on the LAN. The [direct IP fallback](http://192.168.0.127/) uses plain HTTP and works without local DNS.
@@ -80,8 +80,9 @@ The SSD holds Fedora, Docker images, named volumes and application configuration
 
    ```sh
    mkdir -p state
+   install -d -m 700 state/stash
    if [ ! -s state/metube.env ]; then
-     read -rs -p "New MeTube password: " password
+     read -rs -p "New Stash password: " password
      echo
      (umask 077 && test -n "$password" && hash=$(printf '%s' "$password" | sudo docker run --rm -i "$(sudo docker compose config --images caddy)" caddy hash-password) && printf "METUBE_HASH=%s\n" "$hash" > state/metube.env)
      unset password
@@ -115,13 +116,13 @@ Skip both steps on the existing laptop. On a fresh installation, wait for AdGuar
 
 ### Remote access through Tailscale
 
-Connect to Tailscale and open [Homepage](https://fedora-1.tail9588ee.ts.net/). Its remote dashboard links to [AdGuard Home](https://fedora-1.tail9588ee.ts.net:8443/), [Cockpit](https://fedora-1.tail9588ee.ts.net:9443/) and [MeTube](https://fedora-1.tail9588ee.ts.net/downloads/). Gallery and Samba stay on the LAN. Only the AdGuard web interface is proxied.
+Connect to Tailscale and open [Homepage](https://fedora-1.tail9588ee.ts.net/). Its remote dashboard links to [AdGuard Home](https://fedora-1.tail9588ee.ts.net:8443/), [Cockpit](https://fedora-1.tail9588ee.ts.net:9443/) and [Stash](https://fedora-1.tail9588ee.ts.net/downloads/). Gallery and Samba stay on the LAN. Only the AdGuard web interface is proxied.
 
-To restore these routes on the signed-in Fedora host, run `bash ~/homelab/tailscale/serve.sh`. This recreates Caddy and the remote dashboard. Check `tailscale serve status` afterward. Caddy requires the same MeTube credentials on both networks.
+To restore these routes on the signed-in Fedora host, run `bash ~/homelab/tailscale/serve.sh`. This recreates Caddy and the remote dashboard. Check `tailscale serve status` afterward. Caddy requires the same Stash credentials on both networks.
 
 ### Connect to Downloads
 
-Connect from the home LAN with username `media`. The share is read-only. Copy files to your device and manage deletions in MeTube. Only the video downloads directory is shared. Samba listens on TCP 445 and accepts clients on `192.168.0.0/24`.
+Connect from the home LAN with username `media`. The share is read-only. Copy files to your device and manage deletions in Stash. Only the video downloads directory is shared. Samba listens on TCP 445 and accepts clients on `192.168.0.0/24`.
 
 | Device | Connection |
 | --- | --- |
@@ -144,20 +145,13 @@ The shared collection is visible to anyone with LAN access to the dashboard. Fil
 
 ### Download a video
 
-Open [MeTube](https://razeev.lab/downloads/), paste a public media URL, choose Video or Audio and select **Download**. Use the completed file link to save a copy on your device. Sign in as `metube` with the password chosen during setup. Anyone with that login can view the shared queue and delete files. Keep this service private.
+Open [Stash](https://razeev.lab/downloads/), paste a public media URL, choose Video or Audio and select **Download**. Use the completed file link to save a copy on your device. Sign in as `metube` with the password chosen during setup. Anyone with that login can view the shared queue and delete files. Keep this service private.
 
-MeTube processes up to four jobs at a time and saves files under `/srv/files/downloads` on the Toshiba HDD. Use **Delete files** to reclaim space. The queue has no disk quota. The bind mount uses Fedora UID and GID 1000.
+Stash uses four workers and reserves 1 GiB of free space. The Library scans existing media under `/srv/files/downloads`. Private database files live in `state/stash`. Samba excludes hidden paths including the staging directory `.stash`. Keep the existing `state/metube.env` for Caddy authentication.
 
-Fedora provides the separate host `yt-dlp` package. Run `yt-dlp --version` over SSH to check it. MeTube uses its own bundled copy.
+### Switch from MeTube
 
-For segmented streams, MeTube fetches up to four fragments at a time per job. This keeps its network checks in place. Single-file transfers and source-imposed speed limits may see no improvement.
-
-For a trusted direct file URL that supports byte ranges, run the bundled aria2 client from `~/homelab` on Fedora. This runs outside the web queue and saves the file directly in the downloads folder.
-
-```sh
-read -r url
-sudo docker compose exec -T --user 1000:1000 metube aria2c --no-conf -x4 -s4 -k1M -d /downloads "$url"
-```
+Before copying the updated configuration to an existing host, let the MeTube queue finish. Stop MeTube using the old configuration and retain its state volume for rollback. Queue history, cookies and subscriptions do not migrate. Create `state/stash` as UID 1000 with permissions 0700. Pull the pinned GHCR image with `sudo docker compose pull stash`, validate Caddy, then start Stash and recreate Caddy and both dashboards. To revert, stop Stash, restore the previous configuration and start MeTube and the proxies again. Never run both writers on the same directory.
 
 ### Connect a device
 
@@ -206,7 +200,7 @@ sudo docker compose up -d --force-recreate caddy homepage
 sudo docker compose ps
 ```
 
-The root [compose.yaml](compose.yaml) includes [Caddy](compose/caddy.yaml), [Homepage](compose/homepage.yaml), [AdGuard Home](compose/adguard.yaml), [MeTube](compose/metube.yaml) and [Gallery](compose/gallery.yaml) plus [Samba](compose/samba.yaml) by default. The optional SonarQube profile adds two more services. Keep each image digest and its volume definitions in the corresponding service file. Run Compose from the repository root.
+The root [compose.yaml](compose.yaml) includes [Caddy](compose/caddy.yaml), [Homepage](compose/homepage.yaml), [AdGuard Home](compose/adguard.yaml), [Stash](compose/stash.yaml) and [Gallery](compose/gallery.yaml) plus [Samba](compose/samba.yaml) by default. The optional SonarQube profile adds two more services. Keep each image digest and its volume definitions in the corresponding service file. Run Compose from the repository root.
 
 To apply a change to just one service, use its name, for example `sudo docker compose up -d homepage`.
 

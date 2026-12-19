@@ -2,7 +2,7 @@ name: homelab
 include:
   - compose/caddy.yaml
   - compose/homepage.yaml
-  - compose/metube.yaml
+  - compose/stash.yaml
   - compose/samba.yaml
   - compose/gallery.yaml
   - compose/adguard.yaml
