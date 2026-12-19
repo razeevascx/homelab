@@ -2,7 +2,7 @@ services:
   sonarqube:
     profiles: [sonarqube]
     networks: [sonar]
-    image: sonarqube:community
+    image: docker.io/library/sonarqube:community
     restart: unless-stopped
     depends_on:
       - db

@@ -1,6 +1,6 @@
 services:
   stash:
-    image: ghcr.io/razeevascx/stash:v0.1.2@sha256:093a9ae9868c070a22b346837ca0f1e3d113f7066290056c5f6ceda274a98088
+    image: ${STASH_IMAGE:-ghcr.io/razeevascx/stash:v0.1.6@sha256:7d00bf8319a6bec28af2a0eb06b46ffa152687c2c550a4269b36c4711eeda536}
     restart: unless-stopped
     init: true
     user: "1000:1000"
@@ -8,7 +8,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     tmpfs:
-      - /tmp:mode=1777
+      - /tmp:mode=1777,noexec
     environment:
       RESERVE_MB: "1024"
       WORKERS: "4"
@@ -19,4 +19,4 @@ services:
         bind:
           create_host_path: false
           selinux: z
-      - ../state/stash:/data/state:Z
+      - ./state/stash:/data/state:Z

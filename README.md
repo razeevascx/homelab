@@ -10,7 +10,7 @@
 **Built with**
 
 ![Fedora](https://img.shields.io/badge/Fedora-1E202B?style=for-the-badge&logo=fedora&logoColor=51A2DA)
-![Docker Compose](https://img.shields.io/badge/Docker%20Compose-1E202B?style=for-the-badge&logo=docker&logoColor=6172FF)
+![Podman Compose](https://img.shields.io/badge/Podman%20Compose-1E202B?style=for-the-badge&logo=podman&logoColor=6172FF)
 ![Python](https://img.shields.io/badge/Python-1E202B?style=for-the-badge&logo=python&logoColor=3776AB)
 
 </div>
@@ -23,7 +23,7 @@ Open [razeev.lab](https://razeev.lab/) on the home network to reach AdGuard Home
 
 - **Local DNS** — AdGuard Home resolves `razeev.lab` to `192.168.0.127` and filters requests from devices that use it for DNS.
 - **Automatic HTTPS** — Caddy redirects the dashboard hostname to HTTPS and renews its certificate through a private certificate authority (CA).
-- **Persistent state** — Docker volumes retain AdGuard settings and Caddy keys across container replacements.
+- **Persistent state** — Podman volumes retain AdGuard settings and Caddy keys across container replacements.
 
 ## Tech stack
 
@@ -41,26 +41,40 @@ The dashboard has no login. Keep these ports on the LAN. The [direct IP fallback
 
 Shell commands handle file transfers and Compose. The two Python helpers use the standard library for JSON, HTTP requests and secure password generation. The DNS helper also verifies Caddy’s certificate. Neither script runs continuously.
 
+## Existing Fedora host
+
+Before deploying these changes over a running Docker installation, stage the new files in a separate directory. From the Mac repository root run this once.
+
+```sh
+tar -cf - cutover.sh lab README.md compose.yaml compose/*.yaml gallery/Containerfile samba/Containerfile setup-adguard.py map-homepage.py tailscale/serve.sh |
+  ssh razeev.ascx@192.168.0.127 'mkdir -m 700 ~/podman-cutover && tar -xf - -C ~/podman-cutover'
+ssh -t razeev.ascx@192.168.0.127 'bash ~/podman-cutover/cutover.sh'
+```
+
+Schedule DNS downtime and finish active downloads first. Check free space for both volume archives and imported copies. The script targets this laptop’s rootful engine, existing directory layout and package names. It leaves bind-mounted files in place. Keep an independent backup of those files. The private `~/podman-cutover/backup` directory contains the original configuration and sensitive volume archives.
+
+Check the dashboard, Samba, Stash, Gallery and any enabled SonarQube services before accepting package removal. Review the DNF transaction. The old engine storage remains for recovery. Retire it only after checking for unrelated data and verifying backups. If startup checks fail, the script attempts to restore the previous configuration and restart the original containers. Inspect both runtimes before retrying. Existing Podman volumes block a second import.
+
 ## Getting started
 
-Reserve `192.168.0.127` for the laptop in DHCP. The configuration uses this address explicitly. Fedora needs Docker Compose with `include` support, sudo access for the SSH user and Python 3. Run the following commands from the repository root on the Mac with SSH key access to the laptop.
+Reserve `192.168.0.127` for the laptop in DHCP. The configuration uses this address explicitly. Fedora needs rootful Podman and podman-compose 1.6 or later, sudo access for the SSH user and Python 3. Run the following commands from the repository root on the Mac with SSH key access to the laptop.
 
 ### Storage
 
-The SSD holds Fedora, Docker images, named volumes and application configuration. The Toshiba HDD mounts by UUID at `/srv/files`. Its `downloads` and `gallery` directories are bind mounts. The `personal` directory stays private. Mount the HDD before deploying. Docker commands require sudo.
+The SSD holds Fedora, Podman images, named volumes and application configuration. The Toshiba HDD mounts by UUID at `/srv/files`. Its `downloads` and `gallery` directories are bind mounts. The `personal` directory stays private. Mount the HDD before deploying. Podman commands require sudo.
 
 ### Deploy the configuration
 
 1. **Check the host and create the deployment directory**
 
    ```sh
-   ssh razeev.ascx@192.168.0.127 'docker compose version && python3 --version && mkdir -p ~/homelab'
+   ssh razeev.ascx@192.168.0.127 'podman-compose version && python3 --version && mkdir -p ~/homelab'
    ```
 
 2. **Copy the configuration and helpers**
 
    ```sh
-   tar -cf - samba gallery compose.yaml compose/*.yaml compose/.env.example Caddyfile setup-adguard.py map-homepage.py homepage/*.yaml tailscale/homepage/*.yaml tailscale/Caddyfile tailscale/compose.yaml tailscale/routes.conf tailscale/serve.sh README.md |
+   tar -cf - lab samba gallery compose.yaml compose/*.yaml compose/.env.example Caddyfile setup-adguard.py map-homepage.py homepage/*.yaml tailscale/homepage/*.yaml tailscale/Caddyfile tailscale/compose.yaml tailscale/routes.conf tailscale/serve.sh README.md |
      ssh razeev.ascx@192.168.0.127 'tar -xf - -C ~/homelab'
    ```
 
@@ -84,12 +98,13 @@ The SSD holds Fedora, Docker images, named volumes and application configuration
    if [ ! -s state/metube.env ]; then
      read -rs -p "New Stash password: " password
      echo
-     (umask 077 && test -n "$password" && hash=$(printf '%s' "$password" | sudo docker run --rm -i "$(sudo docker compose config --images caddy)" caddy hash-password) && printf "METUBE_HASH=%s\n" "$hash" > state/metube.env)
+     (umask 077 && test -n "$password" && hash=$(printf '%s' "$password" | sudo podman run --rm -i "$(awk '/^    image:/ {print $2}' compose/caddy.yaml)" caddy hash-password) && printf "METUBE_HASH=%s\n" "$hash" > state/metube.env)
      unset password
    fi
    test -e ~/.homelab-smb-password || (umask 077 && set -C && openssl rand -hex 12 > ~/.homelab-smb-password)
-   sudo docker compose config -q && sudo docker compose up -d --build
-   sudo docker compose ps
+   sudo systemctl enable podman-restart.service
+   sudo ./lab config -q && sudo ./lab up -d --build
+   sudo ./lab ps
    ```
 
 ### First installation only
@@ -141,7 +156,7 @@ ssh razeev.ascx@192.168.0.127 'tr -d "\n" < ~/.homelab-smb-password' | pbcopy
 
 Open [Gallery](https://razeev.lab/gallery/), paste a public image URL or an album link supported by gallery-dl, and select **Save images**. Click a preview to open the full image or **Download** to save it to your device. The service accepts one job at a time and skips duplicate files by content hash.
 
-The shared collection is visible to anyone with LAN access to the dashboard. Files persist on the HDD under `/srv/files/gallery`. Manage disk usage from Fedora. The container runs as UID and GID 1000 and needs write access to that folder. To update the app after editing its source, run `sudo docker compose up -d --build gallery`.
+The shared collection is visible to anyone with LAN access to the dashboard. Files persist on the HDD under `/srv/files/gallery`. Manage disk usage from Fedora. The container runs as UID and GID 1000 and needs write access to that folder. To update the app after editing its source, run `sudo ./lab up -d --build gallery`.
 
 ### Download a video
 
@@ -149,9 +164,13 @@ Open [Stash](https://razeev.lab/downloads/), paste a public media URL, choose Vi
 
 Stash uses four workers and reserves 1 GiB of free space. The Library scans existing media under `/srv/files/downloads`. Private database files live in `state/stash`. Samba excludes hidden paths including the staging directory `.stash`. Keep the existing `state/metube.env` for Caddy authentication.
 
+A local Stash build can override the pinned release. Load the image into rootful Podman, write its full local tag to `state/stash-image`, then run `sudo ./lab up -d --no-deps --force-recreate stash` after the queue drains. Remove the override file and repeat the command to return to the pinned release. Keep this file outside the Stash container’s writable state directory.
+
+The native build automatically streams eligible direct MP4s through Go. Other video downloads use yt-dlp. For segmented streams it requests four fragments for one active job, two for two active jobs, and one otherwise. Rate-limited jobs use one. Each job keeps the setting it starts with.
+
 ### Switch from MeTube
 
-Before copying the updated configuration to an existing host, let the MeTube queue finish. Stop MeTube using the old configuration and retain its state volume for rollback. Queue history, cookies and subscriptions do not migrate. Create `state/stash` as UID 1000 with permissions 0700. Pull the pinned GHCR image with `sudo docker compose pull stash`, validate Caddy, then start Stash and recreate Caddy and both dashboards. To revert, stop Stash, restore the previous configuration and start MeTube and the proxies again. Never run both writers on the same directory.
+Before copying the updated configuration to an existing host, let the MeTube queue finish. Stop MeTube using the old configuration and retain its state volume for rollback. Queue history, cookies and subscriptions do not migrate. Create `state/stash` as UID 1000 with permissions 0700. Pull the pinned GHCR image with `sudo ./lab pull stash`, validate Caddy, then start Stash and recreate Caddy and both dashboards. To revert, stop Stash, restore the previous configuration and start MeTube and the proxies again. Never run both writers on the same directory.
 
 ### Connect a device
 
@@ -196,19 +215,19 @@ The Mac’s login keychain trusts Caddy for SSL on `razeev.lab` only. Native mac
 Repeat [Deploy the configuration](#deploy-the-configuration) after editing local files. From `~/homelab` on Fedora, restart the services that read mounted configuration files and check their status.
 
 ```sh
-sudo docker compose up -d --force-recreate caddy homepage
-sudo docker compose ps
+sudo ./lab up -d --force-recreate caddy homepage
+sudo ./lab ps
 ```
 
 The root [compose.yaml](compose.yaml) includes [Caddy](compose/caddy.yaml), [Homepage](compose/homepage.yaml), [AdGuard Home](compose/adguard.yaml), [Stash](compose/stash.yaml) and [Gallery](compose/gallery.yaml) plus [Samba](compose/samba.yaml) by default. The optional SonarQube profile adds two more services. Keep each image digest and its volume definitions in the corresponding service file. Run Compose from the repository root.
 
-To apply a change to just one service, use its name, for example `sudo docker compose up -d homepage`.
+To apply a change to just one service, use its name, for example `sudo ./lab up -d homepage`.
 
-Back up the AdGuard configuration and work volumes and Caddy’s data and configuration volumes separately from Git. Protect backups containing private CA keys. **Avoid `sudo docker compose down -v`** because it deletes the named volumes.
+Back up the AdGuard configuration and work volumes and Caddy’s data and configuration volumes separately from Git. Protect backups containing private CA keys. **Avoid `sudo ./lab down -v`** because it deletes the named volumes.
 
 ## Optional SonarQube profile
 
-[SonarQube Community](compose/sonarqube.yaml) and [PostgreSQL 17](compose/postgres.yaml) share a dedicated network. Plain `sudo docker compose up -d` starts the seven core services. It does not stop an already running profile.
+[SonarQube Community](compose/sonarqube.yaml) and [PostgreSQL 17](compose/postgres.yaml) share a dedicated network. Plain `sudo ./lab up -d` starts the seven core services. It does not stop an already running profile.
 
 The Fedora laptop already has a private `compose/.env`. On a new checkout, copy [the template](compose/.env.example) to `compose/.env`, restrict it to your account and supply the existing database credentials. Keep only the three PostgreSQL settings in that file. The external volumes `server_pg`, `server_data` and `server_extensions` must exist on the host.
 
@@ -217,13 +236,13 @@ The Fedora laptop already has a private `compose/.env`. On a new checkout, copy 
 From `~/homelab`, start all nine services. SonarQube publishes port 9000 on all host interfaces.
 
 ```sh
-sudo docker compose --profile sonarqube up -d
+sudo ./lab --profile sonarqube up -d
 ```
 
 Stop only the optional services with
 
 ```sh
-sudo docker compose --profile sonarqube stop sonarqube db
+sudo ./lab --profile sonarqube stop sonarqube db
 ```
 
 ## SSH access
@@ -254,4 +273,4 @@ Rendering reads the current authorized Ed25519 keys over SSH and imports the [SS
 
 **Installation erases the entire matching SSD.** The installer requires the explicit `homelab_wipe_ssd=YES` boot argument, a wired DHCP address on the home subnet, and a match for the SSD’s WWN, model and size. It restricts partitioning to that drive. The new layout uses GPT, a BIOS boot partition, a 2 GiB boot partition and an ext4 root filesystem.
 
-Before booting, verify off-host backups, reserve the Ethernet address, and have console recovery available. The installed system starts in text mode with SSH and a zero-second GRUB timeout. Docker, Tailscale, service data and other homelab tools require a separate restore. The parser checks syntax and disk selection logic. A full installer boot has not been tested.
+Before booting, verify off-host backups, reserve the Ethernet address, and have console recovery available. The installed system starts in text mode with SSH and a zero-second GRUB timeout. Podman, Tailscale, service data and other homelab tools require a separate restore. The parser checks syntax and disk selection logic. A full installer boot has not been tested.

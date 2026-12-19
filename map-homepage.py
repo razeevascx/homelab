@@ -7,7 +7,7 @@ import subprocess
 from urllib.request import Request, urlopen
 
 ca = subprocess.check_output([
-    "sudo", "docker", "compose", "exec", "-T", "caddy", "cat",
+    "sudo", "./lab", "exec", "-T", "caddy", "cat",
     "/data/caddy/pki/authorities/local/root.crt"
 ], stdin=subprocess.DEVNULL, text=True)
 context = ssl.create_default_context(cadata=ca)

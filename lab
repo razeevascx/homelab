@@ -1,0 +1,12 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+# Use Fedora’s resolver during image builds while Docker and Podman coexist.
+args=(--podman-build-args=--network=host -f "$PWD/compose.yaml")
+if [[ -f compose/.env ]]; then
+  args+=(--env-file "$PWD/compose/.env")
+fi
+if [[ -s state/stash-image ]]; then
+  export STASH_IMAGE="$(<state/stash-image)"
+fi
+exec podman-compose "${args[@]}" "$@"

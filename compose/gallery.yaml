@@ -1,6 +1,6 @@
 services:
   gallery:
-    build: ../gallery
+    build: ./gallery
     restart: unless-stopped
     user: "1000:1000"
     read_only: true

@@ -2,9 +2,9 @@ services:
   db:
     profiles: [sonarqube]
     networks: [sonar]
-    image: postgres:17
+    image: docker.io/library/postgres:17
     restart: unless-stopped
-    env_file: .env
+    env_file: ./compose/.env
     volumes:
       - pg:/var/lib/postgresql/data
 
